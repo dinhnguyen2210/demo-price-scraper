@@ -1,0 +1,24 @@
+# Core scraping (REQUIRED)
+playwright==1.48.0
+
+# Config (REQUIRED)
+PyYAML==6.0.2
+
+# ---------------------------------------------------------------------------
+# NOTE: There is NO BeautifulSoup dependency. The deterministic fallback
+# parser uses Playwright's own query_selector_all() on the live page, so no
+# HTML-parsing library is needed. (Earlier versions listed beautifulsoup4 by
+# mistake — it was never imported.)
+# ---------------------------------------------------------------------------
+
+# Optional: LLM "clean HTML -> JSON" step.
+# The scraper runs fully WITHOUT these using the deterministic selector
+# fallback. Install ONLY the provider you set in config.yaml (llm.provider),
+# and only if you also set llm.enabled: true and export the API key.
+#
+# The SDK import is done lazily inside a try/except in scraper.py, so a
+# missing package or missing key just falls back to selectors — it never
+# crashes the run.
+#
+#   pip install openai==1.54.0        # for llm.provider: openai
+#   pip install anthropic==0.39.0     # for llm.provider: anthropic

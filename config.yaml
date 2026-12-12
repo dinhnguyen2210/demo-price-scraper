@@ -1,0 +1,49 @@
+# ==========================================================================
+# demo-price-scraper configuration
+# --------------------------------------------------------------------------
+# This demo targets PUBLIC, scrape-friendly sandbox sites only.
+# books.toscrape.com explicitly says "We love being scraped!"
+# ==========================================================================
+
+site:
+  # Which demo site to run. Supported: "books" | "webscraper"
+  # - books      -> https://books.toscrape.com      (price_color selector)
+  # - webscraper -> https://webscraper.io/test-sites (e-commerce test site)
+  name: books
+
+  # Base URL (must match the site above)
+  base_url: "https://books.toscrape.com/"
+
+  # How many listing pages to crawl (books.toscrape has 50 pages total).
+  # Keep small for a demo. Each page has 20 products.
+  max_pages: 2
+
+scrape:
+  # Playwright settings
+  headless: true
+  # Milliseconds to wait for network idle per page (be polite, not aggressive).
+  nav_timeout_ms: 30000
+  # Politeness delay between page requests (seconds). Respect the server.
+  delay_between_pages_sec: 1.5
+  # A realistic desktop user agent (not spoofing anything illegal; just a
+  # normal browser identity so we are not sending "python-playwright").
+  user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+
+llm:
+  # The LLM "clean HTML -> JSON" step is OPTIONAL.
+  # If enabled: false  -> the scraper uses a deterministic Playwright
+  #                       selector parser (the "fallback"). NO API KEY NEEDED.
+  # If enabled: true   -> the scraper sends a compacted HTML snippet to an LLM
+  #                       and asks it to return structured JSON. Requires api key.
+  enabled: false
+  provider: openai        # "openai" | "anthropic"
+  model: "gpt-4o-mini"    # or "claude-3-5-haiku-latest"
+  # API key is read from env var, NOT stored here:
+  #   OPENAI_API_KEY  or  ANTHROPIC_API_KEY
+  max_html_chars: 6000    # truncate HTML snippet sent to the LLM (cost control)
+
+output:
+  data_dir: "data"              # where CSV + SQLite live
+  csv_filename: "prices.csv"    # snapshot of the latest run
+  sqlite_filename: "prices.db"  # historical store (enables change detection)
+  changes_filename: "price_changes.csv"  # diff vs previous run
