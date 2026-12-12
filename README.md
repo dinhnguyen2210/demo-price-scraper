@@ -150,7 +150,7 @@ selector parser — it will not crash.
 1. Point `site.base_url` at the target **listing** page.
 2. Update the selectors in `parse_products_fallback()` for that site's markup.
 3. Re-check the target's `robots.txt` and Terms of Service first (see
-   `../ETHICS.md`). Only scrape public, non-PII data you are allowed to access.
+   `ETHICS.md`). Only scrape public, non-PII data you are allowed to access.
 
 ---
 

@@ -18,7 +18,7 @@ Design principle (matches the client's "degrade gracefully" value):
   - Never fabricate a price. A missing price is stored as NULL/empty.
 
 Ethics: targets only scrape-friendly sandbox sites (books.toscrape.com,
-webscraper.io/test-sites). See ETHICS.md in the kit root.
+webscraper.io/test-sites). See ETHICS.md.
 
 Usage:
     python -m playwright install chromium   # one-time, installs the browser
