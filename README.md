@@ -22,9 +22,9 @@ Playwright (headless Chromium)
 
 - **Change detection**: every run is compared with the last one, and changed prices are written to `price_changes.csv`.
 - **Price history**: every run is stored in SQLite, so trends can be charted later.
-- **Optional LLM clean-up**: if it is enabled in `config.yaml` and an Anthropic or OpenAI key is set, an LLM normalises messy product HTML into structured JSON. Without a key the scraper uses plain CSS selectors, so nothing breaks.
+- **Optional LLM clean-up**: if it is enabled in `config.yaml` and an Anthropic or OpenAI key is set, an LLM normalises messy product HTML into structured JSON. Without a key the scraper uses plain CSS selectors, so nothing breaks. *Not yet run with a real API key: every demo run so far used the selector parser.*
 - **Config-driven runs**: target site, number of pages, politeness delay and output paths live in `config.yaml`. Each site's selectors live in `scraper.py`.
-- **Scheduling and alerts** (optional): an importable n8n workflow runs the scraper, summarises price changes with an LLM and sends a Telegram or email alert.
+- **Scheduling and alerts** (optional): an importable n8n workflow runs the scraper and sends a Telegram or email alert with the changed prices. An optional LLM step can rewrite the change table as a plain-language summary; it is not yet tested with a real API key, so the alerts shown here are the raw change table.
 
 ## Sample output
 
@@ -74,7 +74,7 @@ To see a detected change, edit one price in `prices.db` (e.g. with DB Browser fo
 
 ## n8n alert workflow
 
-`n8n-price-alert-workflow.json` contains: Schedule → run scraper → read `price_changes.csv` → LLM summary (Anthropic, falls back to the raw table on error) → Telegram / email.
+`n8n-price-alert-workflow.json` contains: Schedule → run scraper → read `price_changes.csv` → optional LLM summary (Anthropic; not yet tested with a real key, falls back to the raw table) → Telegram / email.
 See `n8n-README.md` for import and credential setup.
 
 ## Responsible scraping
