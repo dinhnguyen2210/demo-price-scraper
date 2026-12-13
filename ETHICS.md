@@ -1,72 +1,61 @@
-# Ethical & Legal Scraping Policy
+# Scraping Policy
 
-Read this before scraping any real client site. Following these rules keeps you
-out of legal trouble, keeps clients happy, and is a **selling point** you can put
-in your proposals ("I scrape ethically and only public data").
+These are the rules I follow on every scraping project, including this demo.
+If a project would require breaking one of them, I will tell you before
+starting and suggest an alternative.
 
-## The non-negotiable rules
+## What I collect
 
-1. **No PII.** Never collect personal data — names of individuals, emails, phone
-   numbers, addresses, profile data. Price/catalog/product data only. PII
-   triggers GDPR/CCPA and most platform bans.
-2. **Respect `robots.txt`.** Check `https://TARGET/robots.txt` first. If a path is
-   `Disallow`ed for your user-agent, don't scrape it. Document this for the client.
-3. **Respect Terms of Service.** Some sites explicitly forbid automated access.
-   If the client wants a site whose ToS forbids scraping, tell them in writing
-   and let them decide — do not hide it.
-4. **Only public data.** Nothing behind a login, paywall, or CAPTCHA that you'd
-   have to defeat. Logging in to scrape is a ToS violation on most platforms.
-5. **Rate-limit politely.** Add delays between requests (this kit uses
-   `delay_between_pages_sec`). Don't hammer a server — it's rude and gets you
-   blocked. Scrape during off-peak hours for big jobs.
-6. **Identify honestly where appropriate.** Use a real, descriptive user-agent
-   for cooperative sites. Don't impersonate Googlebot.
-7. **Prefer official APIs.** If the target has a public API (many marketplaces
-   do), use it instead of scraping. It's more stable and usually allowed.
+- **Public product data only:** names, prices, stock status, URLs, and similar
+  catalog information.
+- **No personal data (PII).** I do not collect names of individuals, emails,
+  phone numbers, addresses, or user profiles.
+- **Nothing behind a login, paywall, or CAPTCHA.** I do not log in to accounts
+  or defeat access controls to reach data.
 
-## Legal reality (not legal advice)
+## How I collect it
 
-- Scraping **public** data is broadly defensible in several jurisdictions
-  (e.g. the *hiQ v. LinkedIn* line of cases in the US on public data), **but**
-  this is unsettled and jurisdiction-dependent. ToS breach, copyright, and
-  database rights can still apply.
-- **You are in Vietnam serving global clients** — the client's jurisdiction and
-  the target site's jurisdiction both matter. When in doubt, keep scope to
-  public product/price data and document your diligence.
-- **I am not a lawyer and this is not legal advice.** For high-stakes or
-  large-scale projects, the client should get their own legal sign-off.
+- **I check `robots.txt` first.** Paths disallowed for crawlers are not scraped.
+- **I review the site's Terms of Service.** If they prohibit automated access,
+  I tell you in writing before any work begins, and the decision is yours.
+- **I rate-limit requests.** Scrapers use delays between requests (this demo
+  uses `delay_between_pages_sec`), and large jobs run during off-peak hours.
+- **I use an official API when one exists.** It is usually more stable and
+  clearly permitted.
+- **I do not impersonate search-engine crawlers** such as Googlebot.
 
-## Red-flag requests to decline (or push back on)
+## Data quality
 
-| Request | Why it's a problem |
-|---|---|
-| "Scrape all user emails/phone numbers" | PII — GDPR/CCPA risk, platform ban |
-| "Log into this account and pull data" | ToS violation, possible CFAA-type exposure |
-| "Bypass their CAPTCHA / anti-bot at scale" | Adversarial; signals they're ignoring ToS |
-| "Copy their whole product database to resell" | Copyright / database-rights risk |
-| "Scrape but don't tell them" | If it needs hiding, that's the answer |
+- **No fabricated values.** If a price cannot be read, it is stored as empty,
+  never guessed. Missing data is reported, not hidden.
 
-Declining these **builds trust** and filters out clients who'll get you banned.
+## What you receive
 
-## How to document diligence for a client
-
-For each project, give the client a short note:
+Each project comes with a short compliance note, for example:
 
 ```
 Target: example-shop.com
-robots.txt checked: YES — /products/ is allowed, /account/ is disallowed (not scraped)
-ToS reviewed: YES — no explicit anti-scraping clause found (link, date)
-Data scope: public product name + price + URL only. No PII.
-Rate limit: 1 request / 2s, off-peak.
+robots.txt checked: YES. /products/ allowed; /account/ disallowed (not scraped)
+Terms of Service reviewed: YES. No anti-scraping clause found (link, date)
+Data scope: public product name, price, URL only. No personal data.
+Rate limit: 1 request every 2 seconds, off-peak.
 ```
 
-This takes 10 minutes and makes you look like a professional, not a cowboy.
+## Requests I decline
 
-## In this kit
+- Collecting emails, phone numbers, or other personal data
+- Logging into accounts to extract data
+- Bypassing CAPTCHAs or anti-bot protections
+- Copying an entire product database for resale
+- Any project that has to be hidden from the target site
 
-- The demo targets (`books.toscrape.com`, `webscraper.io/test-sites`) are
-  **explicitly built for scraping practice** — safe and legal to use as portfolio
-  demos.
-- `config.yaml` ships with a polite delay and a descriptive user-agent.
-- The scraper **never fabricates missing data** — a missing price is recorded as
-  empty/NULL, not guessed.
+## About this demo
+
+The demo targets `books.toscrape.com` and `webscraper.io/test-sites`. Both sites
+were built for scraping practice.
+
+## Legal note
+
+I am not a lawyer, and this policy is not legal advice. The rules on scraping
+depend on the country and the site. For large or high-stakes projects, please
+get your own legal review.
