@@ -128,7 +128,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  model: $vars.ANTHROPIC_MODEL || 'claude-haiku-5-5',\n  max_tokens: 400,\n  system: 'Bạn là trợ lý viết cảnh báo thay đổi giá bằng tiếng Việt, ngắn gọn, rõ ràng, dùng bullet. Không bịa số liệu, chỉ dùng dữ liệu được cung cấp.',\n  messages: [\n    {\n      role: 'user',\n      content: 'Tóm tắt danh sách thay đổi giá sau bằng tiếng Việt (giữ nguyên con số, nêu rõ tăng/giảm và %):\\n\\n' + $json.summary\n    }\n  ]\n}) }}",
+        "jsonBody": "={{ JSON.stringify({\n  model: $vars.ANTHROPIC_MODEL || 'claude-haiku-5-5',\n  max_tokens: 400,\n  system: 'You write short price-change alerts in ' + ($vars.SUMMARY_LANGUAGE || 'English') + '. Be concise and clear, use bullet points. Do not invent numbers: use only the data provided.',\n  messages: [\n    {\n      role: 'user',\n      content: 'Summarize the following price changes in ' + ($vars.SUMMARY_LANGUAGE || 'English') + '. Keep every number exactly as given, and state for each product whether the price went up or down and by what percentage:\\n\\n' + $json.summary\n    }\n  ]\n}) }}",
         "options": {}
       },
       "id": "a9999999-9999-4999-8999-999999999999",

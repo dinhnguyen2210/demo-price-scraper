@@ -214,7 +214,9 @@ Any Changes? ──true──► Anthropic Summary (LLM) ──► Pick Message 
 
 - **Anthropic Summary (LLM)** — an HTTP Request node that POSTs the raw change
   list to `https://api.anthropic.com/v1/messages` and asks Claude to write a
-  short Vietnamese summary.
+  short summary. The summary is in **English** by default; to change it, set an
+  n8n variable `SUMMARY_LANGUAGE` (e.g. `Vietnamese`, `German`). If your n8n plan
+  has no Variables, edit the language directly in the node's JSON body.
 - **Pick Message** — a Code node that uses the LLM text if the call succeeded,
   or **falls back to the raw change table** if the call failed/returned nothing.
 
@@ -262,7 +264,7 @@ there is no usable `content[0].text` (or an `error` field) and sends the
 **raw deterministic change table** built by *Summarize Changes* instead.
 
 Result: you always get an alert. Only the *wording* degrades (plain table
-instead of a polished Vietnamese paragraph) — no change is ever lost and no
+instead of a polished summary) — no change is ever lost and no
 number is fabricated.
 
 ### 5. Switch to OpenAI instead of Anthropic
@@ -280,8 +282,8 @@ If you prefer OpenAI, change the **Anthropic Summary (LLM)** node:
      "model": "gpt-4o-mini",
      "max_tokens": 400,
      "messages": [
-       { "role": "system", "content": "Bạn là trợ lý viết cảnh báo thay đổi giá bằng tiếng Việt, ngắn gọn, dùng bullet. Không bịa số liệu." },
-       { "role": "user", "content": "Tóm tắt danh sách thay đổi giá sau bằng tiếng Việt:\n\n{{ $json.summary }}" }
+       { "role": "system", "content": "You write short price-change alerts in English. Be concise, use bullet points. Do not invent numbers." },
+       { "role": "user", "content": "Summarize the following price changes in English:\n\n{{ $json.summary }}" }
      ]
    }
    ```
