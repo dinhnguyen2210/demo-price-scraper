@@ -1,0 +1,309 @@
+{
+  "name": "Price Alert — Scheduled Scraper",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "a1111111-1111-4111-8111-111111111111",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "command": "cd /data/demo-price-scraper && python scraper.py --config config.yaml"
+      },
+      "id": "a2222222-2222-4222-8222-222222222222",
+      "name": "Run Scraper",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/data/demo-price-scraper/data/price_changes.csv",
+        "options": {}
+      },
+      "id": "a3333333-3333-4333-8333-333333333333",
+      "name": "Read Changes CSV",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "csv",
+        "options": {}
+      },
+      "id": "a4444444-4444-4444-8444-444444444444",
+      "name": "Parse CSV",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Collapse all parsed change rows into one summary string.\n// Input: each item.json is a row from price_changes.csv\n// Output: a single item with { count, summary, raw_table } — or count:0 if no changes.\n// price_changes.csv is written as utf-8-sig (so Excel shows £/€/Vietnamese\n// correctly). The BOM ends up in the first header, turning 'name' into\n// '\\uFEFFname', so strip it from every key before reading the row.\nconst stripBom = (obj) => Object.fromEntries(\n  Object.entries(obj || {}).map(([k, v]) => [k.replace(/^\\uFEFF/, ''), v])\n);\nconst rows = items\n  .map((i) => stripBom(i.json))\n  .filter((r) => r.name !== undefined && r.name !== '');\n\nif (rows.length === 0) {\n  return [{ json: { count: 0, summary: '', raw_table: '' } }];\n}\n\nconst lines = rows.map((r) => {\n  const arrow = r.direction === 'UP' ? '🔺' : '🔻';\n  return `${arrow} ${r.name}: ${r.old_price} → ${r.new_price} ${r.currency || ''} (${r.pct_change}%)`;\n});\n\nconst summary = `💰 ${rows.length} price change(s) detected:\\n` + lines.join('\\n');\n// raw_table is the deterministic fallback text sent if the LLM step fails.\nreturn [{ json: { count: rows.length, summary, raw_table: summary } }];"
+      },
+      "id": "a5555555-5555-4555-8555-555555555555",
+      "name": "Summarize Changes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-has-changes",
+              "leftValue": "={{ $json.count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a6666666-6666-4666-8666-666666666666",
+      "name": "Any Changes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: $vars.ANTHROPIC_MODEL || 'claude-haiku-5-5',\n  max_tokens: 400,\n  system: 'Bạn là trợ lý viết cảnh báo thay đổi giá bằng tiếng Việt, ngắn gọn, rõ ràng, dùng bullet. Không bịa số liệu, chỉ dùng dữ liệu được cung cấp.',\n  messages: [\n    {\n      role: 'user',\n      content: 'Tóm tắt danh sách thay đổi giá sau bằng tiếng Việt (giữ nguyên con số, nêu rõ tăng/giảm và %):\\n\\n' + $json.summary\n    }\n  ]\n}) }}",
+        "options": {}
+      },
+      "id": "a9999999-9999-4999-8999-999999999999",
+      "name": "Anthropic Summary (LLM)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        220
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_ANTHROPIC_HEADER_AUTH_CRED_ID",
+          "name": "Anthropic x-api-key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Decide which message to send.\n// If the Anthropic HTTP node succeeded, its response has content[0].text.\n// If it failed (continueOnFail/onError), item.json.error exists OR there is\n// no usable text -> fall back to the raw deterministic table from Summarize.\nconst item = items[0].json || {};\n\n// The raw fallback table is carried forward from 'Summarize Changes'.\nconst fallback = $('Summarize Changes').first().json.raw_table || '';\nconst count = $('Summarize Changes').first().json.count || 0;\n\nlet llmText = '';\ntry {\n  if (item && Array.isArray(item.content) && item.content.length > 0) {\n    llmText = (item.content[0].text || '').trim();\n  }\n} catch (e) {\n  llmText = '';\n}\n\nconst llmFailed = !!item.error || llmText.length === 0;\nconst message = llmFailed ? fallback : llmText;\nconst via = llmFailed ? 'fallback-raw-table' : 'anthropic-llm';\n\nreturn [{ json: { count, message, via } }];"
+      },
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Pick Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {}
+      },
+      "id": "a7777777-7777-4777-8777-777777777777",
+      "name": "Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2000,
+        140
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CRED_ID",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "alerts@example.com",
+        "toEmail": "you@example.com",
+        "subject": "={{ $json.count }} price change(s) detected",
+        "emailFormat": "text",
+        "text": "={{ $json.message }}",
+        "options": {}
+      },
+      "id": "a8888888-8888-4888-8888-888888888888",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2000,
+        320
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_WITH_SMTP_CRED_ID",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Run Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Scraper": {
+      "main": [
+        [
+          {
+            "node": "Read Changes CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Changes CSV": {
+      "main": [
+        [
+          {
+            "node": "Parse CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse CSV": {
+      "main": [
+        [
+          {
+            "node": "Summarize Changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Changes": {
+      "main": [
+        [
+          {
+            "node": "Any Changes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Changes?": {
+      "main": [
+        [
+          {
+            "node": "Anthropic Summary (LLM)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Anthropic Summary (LLM)": {
+      "main": [
+        [
+          {
+            "node": "Pick Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Message": {
+      "main": [
+        [
+          {
+            "node": "Telegram Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
