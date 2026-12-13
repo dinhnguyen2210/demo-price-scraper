@@ -7,8 +7,9 @@ changes, and sends a Telegram and/or email alert** when something moves.
 > **Test status (2026-12-13, n8n 2.50.9):** the chain from *Run Scraper*
 > through *Pick Message* was run locally with a forced price change, and
 > worked. The LLM step was run **without** an API key, so only its fallback
-> path (raw change table) has been tested. **Telegram Alert** and **Send Email**
-> have not been run yet: they need your own credentials.
+> path (raw change table) has been tested. **Telegram Alert** was run end to end
+> on the same day and delivered a real message to Telegram (screenshot:
+> `docs/telegram_alert.png`). **Send Email** has not been run yet: it needs SMTP credentials.
 >
 > Fixes made during that test: *Read Changes CSV* now uses the current
 > "Read/Write Files from Disk" node; *Parse CSV* uses the `csv` operation; and
