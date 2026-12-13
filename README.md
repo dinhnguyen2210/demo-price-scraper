@@ -1,11 +1,11 @@
 # demo-price-scraper
 
-A small, **runnable** e-commerce price-monitoring demo. It scrapes product
-name + price from a public sandbox site, stores every run in SQLite, exports a
-CSV snapshot, and **detects price changes** versus the previous run.
+**E-commerce price monitoring in Python: scrape product prices, store their history, and detect price changes between runs.**
 
-It is the technical core you show a client: *"I scrape prices on a schedule,
-store history, and alert you when something changes."*
+Built with Playwright (async), SQLite and an optional LLM clean-up step. An n8n workflow can run it on a schedule and send price alerts to Telegram or email.
+
+> Demo target: [books.toscrape.com](https://books.toscrape.com), a sandbox site built for scraping practice.
+> Adapting it to a real store means adding that store's selectors and pagination in `scraper.py`; run settings live in `config.yaml`.
 
 ---
 
@@ -13,154 +13,76 @@ store history, and alert you when something changes."*
 
 ```
 Playwright (headless Chromium)
-      │  scrape listing pages
-      ▼
-[ optional LLM: clean HTML -> JSON ]  ── disabled by default, no API key needed
-      │  (falls back to deterministic CSS-selector parser on any failure)
-      ▼
-Products: name, price, currency, url
-      │
-      ├──► prices.csv            (snapshot of this run)
-      ├──► prices.db  (SQLite)   (full history, enables change detection)
-      └──► price_changes.csv     (diff vs previous run: UP/DOWN + %)
+   → extract product name / price / currency / URL
+   → optional LLM step: messy HTML → clean JSON (falls back to CSS selectors if no API key)
+   → SQLite price history (prices.db)
+   → compare with the previous run → price_changes.csv
+   → export prices.csv (UTF-8 with BOM, opens cleanly in Excel)
 ```
 
-**Degrades gracefully by design:** if the LLM step is off or fails, it uses a
-CSS-selector parser. A price that cannot be parsed is stored as empty/NULL —
-the scraper **never fabricates a number**.
-
----
-
-## Install & run
-
-> Requires Python 3.10+ (uses `list[str]` / `dict[str, float]` syntax).
-
-```bash
-# 1. (recommended) create a virtualenv
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-
-# 2. install dependencies
-pip install -r requirements.txt
-
-# 3. install the Chromium browser Playwright drives (one-time, ~100-150 MB)
-python -m playwright install chromium
-
-# 4. run
-python scraper.py                # uses config.yaml
-```
-
-Run it **twice** to see change detection: the first run saves a baseline,
-the second run compares against it. (On a static demo site prices won't move;
-see "Testing change detection" below to force a change.)
-
----
-
-## Configuration (`config.yaml`)
-
-| Key | Meaning |
-|---|---|
-| `site.name` | `books` or `webscraper` — which demo target |
-| `site.max_pages` | how many listing pages to crawl (books has 50) |
-| `scrape.headless` | run Chromium without a visible window |
-| `scrape.delay_between_pages_sec` | politeness delay between requests |
-| `llm.enabled` | `false` = no API key needed (default); `true` = use LLM clean step |
-| `llm.provider` | `openai` or `anthropic` |
-| `output.*` | filenames for CSV / SQLite / changes report |
-
-The LLM API key is read from an **environment variable**
-(`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`), never from the config file.
-
----
+- **Change detection**: every run is compared with the last one, and changed prices are written to `price_changes.csv`.
+- **Price history**: every run is stored in SQLite, so trends can be charted later.
+- **Optional LLM clean-up**: if it is enabled in `config.yaml` and an Anthropic or OpenAI key is set, an LLM normalises messy product HTML into structured JSON. Without a key the scraper uses plain CSS selectors, so nothing breaks.
+- **Config-driven runs**: target site, number of pages, politeness delay and output paths live in `config.yaml`. Each site's selectors live in `scraper.py`.
+- **Scheduling and alerts** (optional): an importable n8n workflow runs the scraper, summarises price changes with an LLM and sends a Telegram or email alert.
 
 ## Sample output
 
-> **Captured run.** The output below comes from a real local run on
-> 2026-12-12 (Python 3.10, Playwright 1.48, `max_pages: 2`, `llm.enabled:
-> false`). Prices are whatever books.toscrape.com listed on that day.
+![prices.csv sample](docs/prices_csv.png)
 
-`data/prices.csv` (first rows, books.toscrape.com page 1):
+![price change detected](docs/price_alert.png)
 
-| name | price | currency | source |
-|---|---|---|---|
-| A Light in the Attic | 51.77 | GBP | books.toscrape.com |
-| Tipping the Velvet | 53.74 | GBP | books.toscrape.com |
-| Soumission | 50.10 | GBP | books.toscrape.com |
-| Sharp Objects | 47.82 | GBP | books.toscrape.com |
-| Sapiens: A Brief History of Humankind | 54.23 | GBP | books.toscrape.com |
-| The Requiem Red | 22.65 | GBP | books.toscrape.com |
+## Quick start
 
-`data/price_changes.csv` — empty on the first run. After the edit in
-[Testing change detection](#testing-change-detection) (previous price set to
-49.99), the second run produced:
+Requires Python 3.10+ (Linux, macOS, or Windows via WSL2 recommended).
 
-| name | old_price | new_price | diff | pct_change | direction |
-|---|---|---|---|---|---|
-| A Light in the Attic | 49.99 | 51.77 | 1.78 | 3.56 | UP |
+```bash
+git clone https://github.com/dinhnguyen2210/demo-price-scraper.git
+cd demo-price-scraper
 
-Console summary (first run):
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 
-```
-[crawl] (1/2) https://books.toscrape.com/index.html
-[crawl]   parsed 20 products
-[crawl] (2/2) https://books.toscrape.com/catalogue/page-2.html
-[crawl]   parsed 20 products
-------------------------------------------------------------
-[done] products scraped : 40
-[done] with valid price : 40
-[done] price changes    : 0 (first run, baseline saved)
+pip install -r requirements.txt
+python -m playwright install chromium
+
+python scraper.py --config config.yaml
 ```
 
----
+### Optional: enable the LLM clean-up step
+
+Set `llm.enabled: true` and `llm.provider` (`anthropic` or `openai`) in `config.yaml`, install that provider's SDK (`pip install anthropic` or `pip install openai`), and export `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. Keys are read from environment variables only, never from the config file. With no key, the selector-based parser is used.
+
+## Output files
+
+Written to `data/`:
+
+| File | Contents |
+|---|---|
+| `prices.csv` | Latest snapshot: product, price, currency, URL, source, timestamp |
+| `prices.db` | SQLite history of every run |
+| `price_changes.csv` | Products whose price changed since the previous run (old price → new price) |
 
 ## Testing change detection
 
-Because demo sites are static, force a change to prove the logic works:
+The demo site's prices are static, so a second run normally reports **0 changes**, which is correct.
+To see a detected change, edit one price in `prices.db` (e.g. with DB Browser for SQLite), then run the scraper again.
 
-1. Run once (`python scraper.py`) — baseline saved to `prices.db`.
-2. Open `data/prices.db` with any SQLite tool and edit one `price` in the
-   latest run's rows, e.g.
-   ```sql
-   UPDATE price_history SET price = 49.99
-   WHERE name = 'A Light in the Attic'
-     AND scraped_at = (SELECT MAX(scraped_at) FROM price_history);
-   ```
-3. Run again — the second run compares against the (edited) previous run and
-   writes the delta into `price_changes.csv`.
+## n8n alert workflow
 
----
+`n8n-price-alert-workflow.json` contains: Schedule → run scraper → read `price_changes.csv` → LLM summary (Anthropic, falls back to the raw table on error) → Telegram / email.
+See `n8n-README.md` for import and credential setup.
 
-## Switching to the LLM clean step
+## Responsible scraping
 
-Set in `config.yaml`:
-```yaml
-llm:
-  enabled: true
-  provider: openai
-  model: gpt-4o-mini
-```
-Then `export OPENAI_API_KEY=sk-...` and `pip install openai`. If the key is
-missing or the call fails, the scraper logs a warning and falls back to the
-selector parser — it will not crash.
+- Only scrapes publicly available product data; no personal data (PII).
+- Respects each site's Terms of Service and `robots.txt`; keeps request volume polite.
+- For client work, the target site and data use are reviewed before starting.
 
----
+See `ETHICS.md` for details.
 
-## Adapting to a real client site
+## About
 
-1. Point `site.base_url` at the target **listing** page.
-2. Update the selectors in `parse_products_fallback()` for that site's markup.
-3. Re-check the target's `robots.txt` and Terms of Service first (see
-   `ETHICS.md`). Only scrape public, non-PII data you are allowed to access.
+Built by **Dinh Nguyen**, a software engineer with 7 years of C++ and embedded Linux experience, now building reliable scraping and data pipelines in Python.
 
----
-
-## Files
-
-```
-demo-price-scraper/
-├── scraper.py          # main program
-├── config.yaml         # settings
-├── requirements.txt    # dependencies
-├── README.md           # this file
-└── data/               # created on first run (CSV + SQLite land here)
-```
+Need a price monitor for your store or competitors? Contact me on [Upwork](https://www.upwork.com/freelancers/~01b6fa0eb2c3994afe).
