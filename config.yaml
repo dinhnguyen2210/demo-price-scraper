@@ -25,6 +25,11 @@ scrape:
   nav_timeout_ms: 30000
   # Politeness delay between page requests (seconds). Respect the server.
   delay_between_pages_sec: 1.5
+  # Retries when a page fails to load (network error, timeout, HTTP 429/5xx).
+  # Waits retry_backoff_sec, then 2x, 4x... If a page still fails, the whole
+  # run is aborted and nothing is saved (exit code 2).
+  max_retries: 3
+  retry_backoff_sec: 2
   # A realistic desktop user agent (not spoofing anything illegal; just a
   # normal browser identity so we are not sending "python-playwright").
   user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"

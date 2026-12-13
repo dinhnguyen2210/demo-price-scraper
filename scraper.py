@@ -41,6 +41,7 @@ from typing import Optional
 from urllib.parse import urljoin
 
 import yaml
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright
 
 
@@ -255,6 +256,47 @@ async def parse_products_llm(html: str, cfg: dict, site: dict,
 # --------------------------------------------------------------------------
 # Crawl
 # --------------------------------------------------------------------------
+DEFAULT_MAX_RETRIES = 3          # extra attempts after the first one
+DEFAULT_RETRY_BACKOFF_SEC = 2.0  # wait before retry n is backoff * 2**(n-1)
+RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+
+
+class PageLoadError(RuntimeError):
+    """A listing page could not be loaded, even after retries."""
+
+
+async def goto_with_retry(page, url: str, sc: dict) -> None:
+    """Open url, retrying on network errors, timeouts and HTTP 429/5xx.
+
+    Waits backoff, 2*backoff, 4*backoff... between attempts. Other HTTP
+    errors (e.g. 404) are not retried: trying again will not fix them.
+    Raises PageLoadError when the page cannot be loaded.
+    """
+    max_retries = max(0, int(sc.get("max_retries", DEFAULT_MAX_RETRIES)))
+    backoff = float(sc.get("retry_backoff_sec", DEFAULT_RETRY_BACKOFF_SEC))
+    timeout = sc.get("nav_timeout_ms", 30000)
+    attempts = max_retries + 1
+
+    for attempt in range(1, attempts + 1):
+        try:
+            response = await page.goto(
+                url, timeout=timeout, wait_until="domcontentloaded")
+            status = response.status if response else None
+            if status is None or status < 400:
+                return
+            if status not in RETRYABLE_STATUS:
+                raise PageLoadError(f"{url} returned HTTP {status}")
+            reason = f"HTTP {status}"
+        except PlaywrightError as exc:   # network errors and timeouts
+            reason = str(exc).splitlines()[0]
+        if attempt == attempts:
+            raise PageLoadError(f"{url} failed after {attempts} attempts: {reason}")
+        wait = backoff * 2 ** (attempt - 1)
+        print(f"[crawl]   attempt {attempt}/{attempts} failed ({reason}); "
+              f"retrying in {wait:g}s", file=sys.stderr)
+        await asyncio.sleep(wait)
+
+
 def build_page_urls(site: dict) -> list[str]:
     name = site["name"]
     base = site["base_url"].rstrip("/")
@@ -285,8 +327,7 @@ async def crawl(cfg: dict) -> list[Product]:
         page = await context.new_page()
         for i, url in enumerate(urls):
             print(f"[crawl] ({i+1}/{len(urls)}) {url}")
-            await page.goto(url, timeout=sc.get("nav_timeout_ms", 30000),
-                            wait_until="domcontentloaded")
+            await goto_with_retry(page, url, sc)
             products = None
             if cfg.get("llm", {}).get("enabled"):
                 html = await page.content()
@@ -408,7 +449,14 @@ def main() -> int:
     db_path = data_dir / out.get("sqlite_filename", "prices.db")
     changes_path = data_dir / out.get("changes_filename", "price_changes.csv")
 
-    products = asyncio.run(crawl(cfg))
+    try:
+        products = asyncio.run(crawl(cfg))
+    except PageLoadError as exc:
+        # Save nothing: a partial run would become the "previous run" and hide
+        # changes on the missing pages. The last complete run stays the baseline.
+        print(f"[main] ERROR: {exc}", file=sys.stderr)
+        print("[main] Run aborted; nothing was saved.", file=sys.stderr)
+        return 2
     if not products:
         print("[main] WARNING: 0 products parsed. Check selectors / site.", file=sys.stderr)
 

@@ -186,6 +186,7 @@ fixed cron expression).
 |---|---|---|
 | "command not found: python" | n8n container has no Python | use option (A), or build custom image |
 | Read Changes CSV fails | wrong path / scraper didn't write file | run scraper manually first; fix `filePath` |
+| Run Scraper fails, exit code 2 | a page still failed to load after `max_retries` retries (network down, site down) | check the error in the node's stderr; nothing was saved, so the next run compares against the last complete run |
 | Telegram node red | missing/invalid bot credential | recreate Telegram credential, check token |
 | No alert but prices changed | IF condition / empty CSV | open Parse CSV output, check rows exist |
 | Node shows "unknown type" | n8n version mismatch | update n8n, or re-add that node manually |
