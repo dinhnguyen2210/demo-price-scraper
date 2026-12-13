@@ -32,6 +32,10 @@ Playwright (headless Chromium)
 
 ![price change detected](docs/price_alert.png)
 
+![Telegram alert sent by the n8n workflow](docs/telegram_alert.png)
+
+*Telegram alert from a real run of `n8n-price-alert-workflow.json`. The price was edited in `prices.db` before the run to trigger a change; the live site price did not move.*
+
 ## Quick start
 
 Requires Python 3.10+ (Linux, macOS, or Windows via WSL2 recommended).
